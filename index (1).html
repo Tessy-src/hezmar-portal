@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hezmar Homes Portal</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f8f9fa; margin: 0; color: #222; }
+    header { background: #2c3e50; color: #fff; padding: 1rem; text-align: center; }
+    .container { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
+    .card { background: #fff; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.06); margin-bottom: 1rem; padding: 1rem; }
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .form-control { width: 100%; padding: .6rem .7rem; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; }
+    .btn { display: inline-block; padding: .55rem .85rem; border: none; border-radius: 8px; cursor: pointer; font-size: 0.95rem; }
+    .btn + .btn { margin-left: .5rem; }
+    .btn-primary { background: #3498db; color: #fff; }
+    .btn-success { background: #2ecc71; color: #fff; }
+    .btn-danger { background: #e74c3c; color: #fff; }
+    .btn-secondary { background: #95a5a6; color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+    th, td { border: 1px solid #e6e6e6; padding: .55rem .6rem; text-align: left; font-size: .95rem; }
+    th { background: #f2f2f2; font-weight: 600; }
+    .muted { color: #666; font-size: .92rem; }
+    footer { text-align: center; padding: 1rem; color: #666; font-size: .9rem; margin-top: 1rem; }
+    .actions { display:flex; gap: .5rem; flex-wrap: wrap; }
+    .search { margin-bottom: .5rem; }
+    @media (max-width:600px){ .grid{grid-template-columns:1fr} }
+  </style>
+  <!-- libs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <header><h1>Hezmar Tenant & Landlord Portal</h1></header>
+  <div class="container">
+    <div id="loginForm" class="card">
+      <h3>Login</h3>
+      <p class="muted">Tenants: ID & password. Landlord: email & password.</p>
+      <div class="grid">
+        <div class="card" style="margin:0;">
+          <h4>Tenant Login</h4>
+          <input id="tenantId" class="form-control" placeholder="ID Number" />
+          <input id="tenantPass" type="password" class="form-control" placeholder="Password" style="margin-top:.5rem"/>
+          <div style="margin-top:.6rem;">
+            <button id="tenantLoginBtn" class="btn btn-primary">Login as Tenant</button>
+          </div>
+        </div>
+        <div class="card" style="margin:0;">
+          <h4>Landlord Login</h4>
+          <input id="landlordEmail" class="form-control" placeholder="Email" />
+          <input id="landlordPass" type="password" class="form-control" placeholder="Password" style="margin-top:.5rem"/>
+          <div style="margin-top:.6rem;">
+            <button id="landlordLoginBtn" class="btn btn-secondary">Login as Landlord</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tenant Dashboard -->
+    <div id="tenantDashboard" class="card" style="display:none;">
+      <h3>Welcome, <span id="tenantNameLabel"></span></h3>
+      <p class="muted">Pay via <b>Lipa na M-PESA Paybill: 400200</b>, Account: <b>798988</b></p>
+
+      <div class="card" style="padding:.75rem;">
+        <h4>Pay Rent</h4>
+        <input id="rentAmount" class="form-control" type="number" placeholder="Amount (KES)" />
+        <div style="margin-top:.6rem;">
+          <button id="payRentBtn" class="btn btn-success">Record Payment</button>
+          <button id="downloadReceiptBtn" class="btn btn-primary">Download Last Receipt (PDF)</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:.75rem;">
+        <h4>Payment History</h4>
+        <div class="actions">
+          <button id="exportPaymentHistory" class="btn btn-primary">Export Payments (Excel)</button>
+        </div>
+        <table id="paymentHistoryTable"><thead><tr><th>Date</th><th>Amount (KES)</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="card" style="padding:.75rem;">
+        <h4>Bills</h4>
+        <div class="actions">
+          <button id="exportBills" class="btn btn-primary">Export Bills (Excel)</button>
+        </div>
+        <table id="billsTable">
+          <thead><tr><th>Type</th><th>Amount</th><th>Due Date</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Water</td><td>1200</td><td>10 Sep 2025</td><td>Pending</td></tr>
+            <tr><td>Water</td><td>1200</td><td>10 Aug 2025</td><td>Paid</td></tr>
+            <tr><td>Electricity</td><td>3000</td><td>05 Sep 2025</td><td>Pending</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="padding:.75rem;">
+        <h4>Report an Issue</h4>
+        <input id="issueType" class="form-control" placeholder="Issue type (e.g., Water)" />
+        <textarea id="issueDesc" class="form-control" placeholder="Describe the issue" style="margin-top:.5rem"></textarea>
+        <div style="margin-top:.6rem;">
+          <button id="submitIssueBtn" class="btn btn-primary">Submit Issue</button>
+        </div>
+      </div>
+
+      <div style="margin-top:.6rem;">
+        <button id="tenantLogoutBtn" class="btn btn-danger">Logout</button>
+      </div>
+    </div>
+
+    <!-- Landlord Dashboard -->
+    <div id="landlordDashboard" class="card" style="display:none;">
+      <h3>Landlord Dashboard</h3>
+
+      <div class="card" style="padding:.75rem;">
+        <h4>Tenants</h4>
+        <input id="searchTenant" class="form-control search" placeholder="Search tenant by name or ID" />
+        <div style="margin-top:.6rem;">
+          <input id="newTenantName" class="form-control" placeholder="New tenant name" style="margin-top:.4rem"/>
+          <input id="newTenantId" class="form-control" placeholder="New tenant ID" style="margin-top:.4rem"/>
+          <input id="newTenantPass" class="form-control" placeholder="Password" style="margin-top:.4rem"/>
+          <div style="margin-top:.5rem;">
+            <button id="addTenantBtn" class="btn btn-success">Add Tenant</button>
+            <button id="resetDataBtn" class="btn btn-danger">Reset All Data</button>
+          </div>
+        </div>
+
+        <table id="tenantTable" style="margin-top:.6rem;">
+          <thead><tr><th>Name</th><th>ID</th><th>Password</th><th>Action</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="padding:.75rem;">
+        <h4>Issues</h4>
+        <table id="issuesTable"><thead><tr><th>Date</th><th>Tenant</th><th>Type</th><th>Description</th><th>Status</th><th>Action</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div style="margin-top:.6rem;">
+        <button id="landlordLogoutBtn" class="btn btn-secondary">Logout</button>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>Tessence Designs © 2025</footer>
+
+  <script>
+    // Local storage helpers
+    function saveData(key, data){ localStorage.setItem(key, JSON.stringify(data)); }
+    function loadData(key, fallback){ try{ const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; }catch(e){ return fallback; } }
+
+    // Initial data
+    let tenants = loadData("tenants", [
+      { name: 'Robert Nyaronyi', id: '32110957', password: '0711906751' },
+      { name: 'Benson Abuga', id: '25753406', password: '0711906751' },
+      { name: 'Micheal Opwora', id: '34445774', password : '0711906751'},
+      { name: 'Kandie Chemwetich', id: '10080142', password : '0711906751'},
+      { name: 'Denvew Kasabuli', id: '30298406', password : '0711906751'},
+      { name: 'Paul Ngei Kyove', id: '10275184', password : '0711906751'},
+      { name: 'Moses Sindayihebura', id: '39336454', password :'0711906751'},
+      { name: 'Paul Wahome Kariuki', id: '20551605', password:'0711906751' }
+    ]);
+    let issues = loadData("issues", []);
+    let paymentHistory = loadData("paymentHistory", []);
+    const LANDLORD_EMAIL = 'jgithii5@gmail.com';
+    const LANDLORD_PASS = '0711906751';
+    let currentTenant = null;
+    let lastReceipt = null;
+
+    // Render functions
+    function renderTenantListTable(filter=""){
+      const tbody = document.querySelector('#tenantTable tbody');
+      if(!tbody) return;
+      const f = (filter||'').toString().toLowerCase();
+      let filtered = tenants.map((t,i)=> ({...t, _idx:i}) ).filter(t => {
+        return t.name.toLowerCase().includes(f) || t.id.includes(filter);
+      });
+      tbody.innerHTML = filtered.map(t => `
+        <tr>
+          <td>${escapeHtml(t.name)}</td>
+          <td>${escapeHtml(t.id)}</td>
+          <td>${escapeHtml(t.password)}</td>
+          <td>
+            <div class="actions">
+              <button class="btn btn-danger" data-action="delete" data-idx="${t._idx}">Delete</button>
+              <button class="btn btn-primary" data-action="edit" data-idx="${t._idx}">Edit</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderIssuesTable(){
+      const tbody = document.querySelector('#issuesTable tbody');
+      if(!tbody) return;
+      tbody.innerHTML = issues.map((it, idx) => `
+        <tr>
+          <td>${escapeHtml(it.date)}</td>
+          <td>${escapeHtml(it.tenant)}</td>
+          <td>${escapeHtml(it.type)}</td>
+          <td>${escapeHtml(it.desc)}</td>
+          <td>${escapeHtml(it.status)}</td>
+          <td><button class="btn btn-success" data-action="resolve" data-idx="${idx}">Resolve</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPaymentHistory(){
+      const tbody = document.querySelector('#paymentHistoryTable tbody');
+      if(!tbody) return;
+      tbody.innerHTML = paymentHistory.map(p => `<tr><td>${escapeHtml(p.date)}</td><td>${escapeHtml(p.amount)}</td></tr>`).join('');
+    }
+
+    // Escape helper
+    function escapeHtml(s){ if(typeof s !== 'string') return s; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+    // Delegated click handlers for tenant table (delete/edit) and issues table (resolve)
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if(!btn) return;
+      const action = btn.dataset.action;
+      const idx = Number(btn.dataset.idx);
+
+      if(action === 'delete'){
+        if(!Number.isFinite(idx)) return;
+        if(confirm('Delete this tenant?')) {
+          tenants.splice(idx,1);
+          saveData('tenants', tenants);
+          renderTenantListTable(document.getElementById('searchTenant').value);
+        }
+      }
+      if(action === 'edit'){
+        if(!Number.isFinite(idx)) return;
+        // open simple prompt edits
+        const t = tenants[idx];
+        const newName = prompt('Edit name', t.name);
+        if(newName === null) return;
+        const newId = prompt('Edit ID', t.id);
+        if(newId === null) return;
+        const newPass = prompt('Edit password', t.password);
+        if(newPass === null) return;
+        // prevent duplicate IDs
+        if(tenants.some((tt,i)=> i!==idx && tt.id === newId)){
+          alert('Another tenant with this ID exists. Edit cancelled.');
+          return;
+        }
+        tenants[idx] = { name: newName.trim(), id: newId.trim(), password: newPass };
+        saveData('tenants', tenants);
+        renderTenantListTable(document.getElementById('searchTenant').value);
+      }
+      if(action === 'resolve'){
+        if(!Number.isFinite(idx)) return;
+        issues[idx].status = 'Resolved';
+        saveData('issues', issues);
+        renderIssuesTable();
+      }
+    });
+
+    // Login handlers
+    document.getElementById('tenantLoginBtn').addEventListener('click', ()=>{
+      const id = document.getElementById('tenantId').value.trim();
+      const pass = document.getElementById('tenantPass').value.trim();
+      const match = tenants.find(t=> t.id === id && t.password === pass);
+      if(!match) return alert('Invalid credentials');
+      currentTenant = match;
+      document.getElementById('loginForm').style.display='none';
+      document.getElementById('tenantDashboard').style.display='block';
+      document.getElementById('tenantNameLabel').textContent = currentTenant.name;
+      renderPaymentHistory();
+    });
+
+    document.getElementById('landlordLoginBtn').addEventListener('click', ()=>{
+      const email = document.getElementById('landlordEmail').value.trim();
+      const pass = document.getElementById('landlordPass').value.trim();
+      if(email === LANDLORD_EMAIL && pass === LANDLORD_PASS){
+        document.getElementById('loginForm').style.display='none';
+        document.getElementById('landlordDashboard').style.display='block';
+        renderTenantListTable();
+        renderIssuesTable();
+      } else alert('Invalid landlord credentials');
+    });
+
+    // Logout
+    document.getElementById('tenantLogoutBtn').addEventListener('click', ()=>{
+      currentTenant = null;
+      document.getElementById('tenantDashboard').style.display='none';
+      document.getElementById('loginForm').style.display='block';
+    });
+    document.getElementById('landlordLogoutBtn').addEventListener('click', ()=>{
+      document.getElementById('landlordDashboard').style.display='none';
+      document.getElementById('loginForm').style.display='block';
+    });
+
+    // Add tenant
+    document.getElementById('addTenantBtn').addEventListener('click', ()=>{
+      const name = document.getElementById('newTenantName').value.trim();
+      const id = document.getElementById('newTenantId').value.trim();
+      const pass = document.getElementById('newTenantPass').value.trim();
+      if(!name || !id || !pass) return alert('Fill all fields');
+      if(tenants.some(t=>t.id === id)) return alert('Tenant with this ID already exists');
+      tenants.push({ name, id, password: pass });
+      saveData('tenants', tenants);
+      renderTenantListTable(document.getElementById('searchTenant').value);
+      alert('Tenant added');
+      document.getElementById('newTenantName').value=''; document.getElementById('newTenantId').value=''; document.getElementById('newTenantPass').value='';
+    });
+
+    // Search
+    document.getElementById('searchTenant').addEventListener('input', (e)=>{
+      renderTenantListTable(e.target.value);
+    });
+
+    // Submit issue
+    document.getElementById('submitIssueBtn').addEventListener('click', ()=>{
+      if(!currentTenant) return alert('You must be logged in as tenant to submit an issue');
+      const type = document.getElementById('issueType').value.trim();
+      const desc = document.getElementById('issueDesc').value.trim();
+      if(!type || !desc) return alert('Fill all fields');
+      issues.push({ date: new Date().toLocaleDateString(), tenant: currentTenant.name, type, desc, status: 'Pending' });
+      saveData('issues', issues);
+      renderIssuesTable();
+      alert('Issue submitted');
+      document.getElementById('issueType').value=''; document.getElementById('issueDesc').value='';
+    });
+
+    // Pay rent
+    document.getElementById('payRentBtn').addEventListener('click', ()=>{
+      if(!currentTenant) return alert('You must be logged in as tenant to pay');
+      const amount = document.getElementById('rentAmount').value.trim();
+      if(!amount) return alert('Enter amount');
+      lastReceipt = { tenant: currentTenant.name, id: currentTenant.id, amount, date: new Date().toLocaleString() };
+      paymentHistory.push({ date: lastReceipt.date, amount: lastReceipt.amount });
+      saveData('paymentHistory', paymentHistory);
+      renderPaymentHistory();
+      alert('Payment recorded. You can download receipt.');
+      document.getElementById('rentAmount').value='';
+    });
+
+    // Download receipt
+    document.getElementById('downloadReceiptBtn').addEventListener('click', ()=>{
+      if(!lastReceipt) return alert('No receipt available');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(14);
+      doc.text('Hezmar Home - Rent Receipt', 20, 20);
+      doc.setFontSize(12);
+      doc.text(`Tenant: ${lastReceipt.tenant}`, 20, 40);
+      doc.text(`Tenant ID: ${lastReceipt.id}`, 20, 50);
+      doc.text(`Amount Paid: KES ${lastReceipt.amount}`, 20, 60);
+      doc.text(`Date: ${lastReceipt.date}`, 20, 70);
+      doc.text('Pay via Lipa na M-PESA Paybill: 400200, Account: 798988', 20, 80);
+      doc.text('Thank you for your payment.', 20, 100);
+      doc.text('Tessence Designs 2025', 20, 120);
+      doc.save(`receipt_${lastReceipt.id}.pdf`);
+    });
+
+    // Export payments
+    document.getElementById('exportPaymentHistory').addEventListener('click', ()=>{
+      if(paymentHistory.length === 0) return alert('No payment history to export');
+      const ws = XLSX.utils.json_to_sheet(paymentHistory);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'PaymentHistory');
+      XLSX.writeFile(wb, 'payment_history.xlsx');
+    });
+
+    // Export bills
+    document.getElementById('exportBills').addEventListener('click', ()=>{
+      const table = document.getElementById('billsTable');
+      const wb = XLSX.utils.table_to_book(table, { sheet: "Bills" });
+      XLSX.writeFile(wb, 'bills.xlsx');
+    });
+
+    // Reset data
+    document.getElementById('resetDataBtn').addEventListener('click', ()=>{
+      if(confirm('This will clear tenants, issues and payments from your browser storage. Continue?')){
+        localStorage.clear();
+        location.reload();
+      }
+    });
+
+    // Initial render
+    renderTenantListTable();
+    renderIssuesTable();
+    renderPaymentHistory();
+  </script>
+</body>
+</html>
